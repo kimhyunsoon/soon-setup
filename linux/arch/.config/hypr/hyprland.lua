@@ -244,14 +244,24 @@ end)
 ------------------
 ---- 단축키 헬퍼 ----
 ------------------
--- 1~9 안에서 이전/다음 (끝에서는 순환하지 않고 멈춤)
--- 모니터가 모두 빠졌다 붙으면 Hyprland가 10 이상 워크스페이스를 만들 수 있어, 범위 밖이면 가까운 끝(1 또는 9)으로 돌아옴
+-- 이전/다음 워크스페이스 (끝에서는 순환하지 않고 멈춤)
+-- 1~9는 비어 있어도 이동하고, 10 이상은 이미 있는 워크스페이스만 거침
+-- (모니터가 모두 빠졌다 붙으면 Hyprland가 10 이상 워크스페이스를 만들 수 있어 거기 남은 창에도 닿게 함)
 local function step_ws(id, delta)
   if id < 1 then return 1 end
-  if id > 9 then return 9 end
   local target = id + delta
-  if target < 1 or target > 9 then return nil end
-  return target
+  if target < 1 then return nil end
+  if target <= 9 then return target end
+  local best
+  for _, w in ipairs(hl.get_workspaces()) do
+    local wid = w.id
+    if wid and wid > 9 then
+      if delta > 0 and wid > id and (not best or wid < best) then best = wid end
+      if delta < 0 and wid < id and (not best or wid > best) then best = wid end
+    end
+  end
+  if delta < 0 then return best or 9 end
+  return best
 end
 
 local function focus_ws(delta)
