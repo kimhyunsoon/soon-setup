@@ -65,7 +65,8 @@ fix_workspaces() {
     done
   done
 
-  if [[ -n "$active_ws" ]] && echo "$workspaces" | jq -e ".[] | select(.id == $active_ws)" >/dev/null 2>&1; then
+  # 1~9 밖(모니터가 모두 빠졌다 붙으며 새로 생긴 워크스페이스)이면 1로 돌아옴
+  if [[ "$active_ws" =~ ^[1-9]$ ]] && echo "$workspaces" | jq -e ".[] | select(.id == $active_ws)" >/dev/null 2>&1; then
     hypr_workspace "$active_ws"
   else
     hypr_workspace 1

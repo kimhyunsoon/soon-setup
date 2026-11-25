@@ -244,10 +244,13 @@ end)
 ------------------
 ---- 단축키 헬퍼 ----
 ------------------
--- 1~9 안에서 이전/다음 (끝에서는 순환하지 않고 멈춤, 범위 밖이면 nil)
+-- 1~9 안에서 이전/다음 (끝에서는 순환하지 않고 멈춤)
+-- 모니터가 모두 빠졌다 붙으면 Hyprland가 10 이상 워크스페이스를 만들 수 있어, 범위 밖이면 가까운 끝(1 또는 9)으로 돌아옴
 local function step_ws(id, delta)
+  if id < 1 then return 1 end
+  if id > 9 then return 9 end
   local target = id + delta
-  if id < 1 or id > 9 or target < 1 or target > 9 then return nil end
+  if target < 1 or target > 9 then return nil end
   return target
 end
 
