@@ -366,7 +366,7 @@ end)
 -- 플로팅-타일링 토글
 hl.bind("CONTROL + backslash", hl.dsp.window.float({ action = "toggle" }))
 -- 최대화 토글 (waybar 는 가리지 않음)
-hl.bind("CONTROL + Return", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+hl.bind("SUPER + Return", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 -- ALT+드래그로 창 이동
 hl.bind("ALT + mouse:272", hl.dsp.window.drag(), { mouse = true })
 -- 워크스페이스 이동
