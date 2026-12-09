@@ -35,6 +35,7 @@ return {
         'clangd',
         'tailwindcss',
         'lemminx',
+        'rust_analyzer',
       }
 
       require('mason-lspconfig').setup({
@@ -47,7 +48,10 @@ return {
       capabilities.textDocument.documentSymbol = {
         dynamicRegistration = false,
         symbolKind = {
-          valueSet = vim.tbl_values(vim.lsp.protocol.SymbolKind),
+          -- SymbolKind 는 이름과 번호가 양방향으로 들어 있어 번호만 골라야 엄격한 서버가 거부하지 않는다
+          valueSet = vim.tbl_filter(function(v)
+            return type(v) == 'number'
+          end, vim.tbl_values(vim.lsp.protocol.SymbolKind)),
         },
         hierarchicalDocumentSymbolSupport = true,
       }
@@ -76,6 +80,18 @@ return {
       end
 
       local custom_server_configs = {
+
+        rust_analyzer = function()
+          return {
+            settings = {
+              ['rust-analyzer'] = {
+                cargo = { allFeatures = true },
+                check = { command = 'clippy' },
+                procMacro = { enable = true },
+              },
+            },
+          }
+        end,
 
         eslint = function()
           return {

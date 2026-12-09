@@ -30,6 +30,31 @@ return {
           end,
         },
 
+        -- rustfmt 는 stdin 입력 시 Cargo.toml 의 edition 을 읽지 않으므로 직접 넘긴다
+        rust = {
+          function()
+            local edition = '2021'
+            local cargo = vim.fs.find('Cargo.toml', {
+              upward = true,
+              path = vim.fs.dirname(vim.api.nvim_buf_get_name(0)),
+            })[1]
+            if cargo then
+              for line in io.lines(cargo) do
+                local found = line:match('^%s*edition%s*=%s*"(%d+)"')
+                if found then
+                  edition = found
+                  break
+                end
+              end
+            end
+            return {
+              exe = 'rustfmt',
+              args = { '--edition', edition, '--emit=stdout' },
+              stdin = true,
+            }
+          end,
+        },
+
         lua = {
           require('formatter.filetypes.lua').stylua,
         },
