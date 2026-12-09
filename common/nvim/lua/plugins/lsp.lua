@@ -60,8 +60,9 @@ return {
 
       -- hover 모달 설정 (테두리 + 코드블록 제거)
       local original_floating_preview = vim.lsp.util.open_floating_preview
+      local hover_fence_ns = vim.api.nvim_create_namespace('hover_fence')
       vim.lsp.util.open_floating_preview = function(contents, syntax, opts)
-        -- 내용 전체가 코드블록 하나일 때만 펜스를 벗긴다. 여러 블록이면 markdown 으로 둬야 펜스가 숨겨진다
+        -- 내용 전체가 코드블록 하나일 때만 펜스를 벗긴다. 여러 블록이면 markdown 으로 둬야 블록마다 언어 강조가 된다
         local fences = 0
         for _, line in ipairs(contents) do
           if vim.startswith(line, '```') then fences = fences + 1 end
@@ -81,9 +82,23 @@ return {
         opts = opts or {}
         opts.border = 'rounded'
         local bufnr, winnr = original_floating_preview(contents, syntax, opts)
-        -- 커서가 올라간 줄에서도 코드블록 펜스(```lang)를 계속 숨긴다
-        if winnr and vim.api.nvim_win_is_valid(winnr) then
-          vim.wo[winnr].concealcursor = 'nvic'
+        -- 펜스(```lang)는 숨기지 않고 배경과 같은 색으로 칠한다. 숨기면 커서가 올라갈 때 다시 드러난다
+        if winnr and vim.api.nvim_win_is_valid(winnr) and vim.bo[bufnr].filetype == 'markdown' then
+          vim.wo[winnr].conceallevel = 0
+          if not opts.height then
+            local max_height = opts.max_height or vim.o.lines
+            local text_height = vim.api.nvim_win_text_height(winnr, { max_height = max_height }).all
+            vim.api.nvim_win_set_height(winnr, text_height)
+          end
+          for i, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+            if vim.startswith(line, '```') then
+              vim.api.nvim_buf_set_extmark(bufnr, hover_fence_ns, i - 1, 0, {
+                end_col = #line,
+                hl_group = 'LspHoverFence',
+                priority = 1000,
+              })
+            end
+          end
         end
         return bufnr, winnr
       end

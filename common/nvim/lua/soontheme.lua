@@ -45,6 +45,8 @@ function M.apply()
   hi(0, 'SignColumn',   { fg = c.fg, bg = c.none })
   hi(0, 'ToolbarLine',  { fg = c.fg, bg = c.none })
   hi(0, 'FloatBorder',  { fg = c.grey, bg = c.none })
+  -- hover 창의 코드블록 펜스. 배경이 투명이라 터미널 배경색(검정)과 맞춘다
+  hi(0, 'LspHoverFence', { fg = '#000000', bg = c.none })
   hi(0, 'FloatTitle',   { fg = c.red, bg = c.bg4, bold = true })
   hi(0, 'Cursor',       { reverse = true })
   hi(0, 'vCursor',      { link = 'Cursor' })
