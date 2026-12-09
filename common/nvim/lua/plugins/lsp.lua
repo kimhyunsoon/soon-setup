@@ -61,8 +61,12 @@ return {
       -- hover 모달 설정 (테두리 + 코드블록 제거)
       local original_floating_preview = vim.lsp.util.open_floating_preview
       vim.lsp.util.open_floating_preview = function(contents, syntax, opts)
-        -- 코드블록 제거
-        if #contents >= 2 and vim.startswith(contents[1], '```') and contents[#contents] == '```' then
+        -- 내용 전체가 코드블록 하나일 때만 펜스를 벗긴다. 여러 블록이면 markdown 으로 둬야 펜스가 숨겨진다
+        local fences = 0
+        for _, line in ipairs(contents) do
+          if vim.startswith(line, '```') then fences = fences + 1 end
+        end
+        if fences == 2 and #contents >= 2 and vim.startswith(contents[1], '```') and contents[#contents] == '```' then
           local lang = vim.trim(string.sub(contents[1], 4))
           if lang ~= '' then
             syntax = lang
@@ -76,7 +80,12 @@ return {
         -- 테두리 설정
         opts = opts or {}
         opts.border = 'rounded'
-        return original_floating_preview(contents, syntax, opts)
+        local bufnr, winnr = original_floating_preview(contents, syntax, opts)
+        -- 커서가 올라간 줄에서도 코드블록 펜스(```lang)를 계속 숨긴다
+        if winnr and vim.api.nvim_win_is_valid(winnr) then
+          vim.wo[winnr].concealcursor = 'nvic'
+        end
+        return bufnr, winnr
       end
 
       local custom_server_configs = {
