@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Updating soon-setup package list...
+When = PostTransaction
+Exec = /usr/local/bin/soon-setup-packages

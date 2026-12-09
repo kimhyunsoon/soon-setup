@@ -38,6 +38,11 @@ sudo install -m 644 "$SCRIPT_DIR/limits/memlock.conf" /etc/security/limits.d/90-
 sudo ln -sf "$(realpath $SCRIPT_DIR/power/bt-wakeup.rules)" /etc/udev/rules.d/90-bt-wakeup.rules
 sudo ln -sf "$(realpath $SCRIPT_DIR/power/pm-debug.conf)" /etc/tmpfiles.d/pm-debug.conf
 
+# 패키지를 설치, 삭제, 업데이트할 때마다 packages 목록 갱신 (sudo 필요)
+sudo mkdir -p /etc/pacman.d/hooks
+sudo ln -sf "$(realpath $SCRIPT_DIR/pacman/update-packages.sh)" /usr/local/bin/soon-setup-packages
+sudo ln -sf "$(realpath $SCRIPT_DIR/pacman/packages.hook)" /etc/pacman.d/hooks/soon-setup-packages.hook
+
 # logid (logiops 설치된 경우만, sudo 필요)
 if command -v logid &> /dev/null; then
   sudo ln -sf "$(realpath $SCRIPT_DIR/logid/logid.cfg)" /etc/logid.cfg
