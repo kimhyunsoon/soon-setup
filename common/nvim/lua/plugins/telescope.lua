@@ -62,9 +62,15 @@ local function exclude_globs()
   return args
 end
 
--- fzf 정렬기는 공백을 검색어 구분자로 쓰므로, 공백도 글자로 매칭되도록 이스케이프한다
+-- fzf 정렬기는 공백을 검색어 구분자로 쓴다. 검색어는 ', ' 로만 나누고 그 밖의 공백은 글자로 매칭되도록 이스케이프한다
 local function literal_space_sorter(sorter)
-  local escape = function(prompt) return (prompt:gsub('\\? ', '\\ ')) end
+  local escape = function(prompt)
+    local terms = vim.split(prompt, ', ', { plain = true })
+    for i, term in ipairs(terms) do
+      terms[i] = (term:gsub('\\? ', '\\ '))
+    end
+    return table.concat(terms, ' ')
+  end
   local scoring = sorter.scoring_function
   local highlighter = sorter.highlighter
   sorter.scoring_function = function(self, prompt, line, ...)
