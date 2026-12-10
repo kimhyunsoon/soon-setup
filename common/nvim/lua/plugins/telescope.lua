@@ -35,6 +35,74 @@ local function is_valid_svg(filepath)
 end
 
 
+-- ff 와 fw 는 gitignore 를 따르지 않으므로 빌드 결과물과 캐시는 여기서 직접 뺀다
+local excluded_dirs = {
+  '.git', 'node_modules', '.pnpm-store', '.yarn', '.cache',
+  '.idea', '.vscode',
+  'dist', 'build', 'out', '.output',
+  '.turbo', '.next', '.nuxt', '.svelte-kit', '.vercel', '.netlify', '.vite', '.wrangler', '.firebase',
+  'target',
+  '.venv', 'venv', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache',
+  '.gradle',
+  'coverage',
+}
+local excluded_files = {
+  'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', '.DS_Store',
+  '*.min.*', '*.pyc', '*.tsbuildinfo',
+}
+
+local function exclude_globs()
+  local args = {}
+  for _, dir in ipairs(excluded_dirs) do
+    vim.list_extend(args, { '--glob', '!**/' .. dir .. '/**' })
+  end
+  for _, file in ipairs(excluded_files) do
+    vim.list_extend(args, { '--glob', '!**/' .. file })
+  end
+  return args
+end
+
+-- fzf 정렬기는 공백을 검색어 구분자로 쓰므로, 공백도 글자로 매칭되도록 이스케이프한다
+local function literal_space_sorter(sorter)
+  local escape = function(prompt) return (prompt:gsub('\\? ', '\\ ')) end
+  local scoring = sorter.scoring_function
+  local highlighter = sorter.highlighter
+  sorter.scoring_function = function(self, prompt, line, ...)
+    return scoring(self, escape(prompt), line, ...)
+  end
+  if highlighter then
+    sorter.highlighter = function(self, prompt, display)
+      return highlighter(self, escape(prompt), display)
+    end
+  end
+  return sorter
+end
+
+-- live_grep 은 기본으로 입력을 글자 그대로 찾고, <C-r> 로 정규식 검색과 오간다
+local function live_grep(opts)
+  opts = opts or {}
+  local regex = opts.regex or false
+  require('telescope.builtin').live_grep({
+    default_text = opts.default_text,
+    prompt_title = regex and '문자열 찾기 (정규식)' or '문자열 찾기',
+    additional_args = function()
+      local args = { '--hidden', '--no-ignore', '--max-filesize', '1M' }
+      if not regex then table.insert(args, '--fixed-strings') end
+      return vim.list_extend(args, exclude_globs())
+    end,
+    attach_mappings = function(_, map)
+      local toggle = function(prompt_bufnr)
+        local text = require('telescope.actions.state').get_current_line()
+        require('telescope.actions').close(prompt_bufnr)
+        live_grep({ regex = not regex, default_text = text })
+      end
+      map('i', '<C-r>', toggle)
+      map('n', '<C-r>', toggle)
+      return true
+    end,
+  })
+end
+
 -- telescope 검색 결과에서 파일 열기 시 해당 위치로 스크롤
 local select_one_or_multi = function(prompt_bufnr)
   local picker = require('telescope.actions.state').get_current_picker(prompt_bufnr)
@@ -110,7 +178,7 @@ return {
     },
     {
       '<leader>fw',
-      '<cmd>Telescope live_grep<cr>',
+      function() live_grep() end,
       desc = '[common] 문자열 찾기',
     },
     {
@@ -241,6 +309,7 @@ return {
     'nvim-lua/plenary.nvim',
     'nvim-telescope/telescope-ui-select.nvim',
     'tsakirist/telescope-lazy.nvim',
+    { 'nvim-telescope/telescope-fzf-native.nvim', build = 'make' },
   },
   config = function()
     local previewers = require('telescope.previewers')
@@ -410,29 +479,6 @@ return {
         preview = {
           filesize_limit = 0.5555,
         },
-        file_ignore_patterns = {
-          '^.git/',          -- git 디렉토리
-          '^node_modules/',  -- node_modules 디렉토리
-          '^.idea/',         -- JetBrains IDE 설정 디렉토리
-          '^.vscode/',       -- VSCode 설정 디렉토리
-          '^.DS_Store$',     -- macOS 숨김 파일
-          '^dist/',          -- 빌드 결과물 디렉토리
-          '^build/',         -- 빌드 결과물 디렉토리
-          '^out/',           -- 빌드 결과물 디렉토리
-          '^.pnpm-store/',   -- pnpm 저장소 디렉토리
-          '^.cache/',        -- 캐시 디렉토리
-          '^.yarn/',         -- Yarn 캐시 디렉토리
-          '^.turbo/',        -- Turborepo 캐시 디렉토리
-          '^.next/',         -- Next.js 빌드 디렉토리
-          '^.nuxt/',         -- Nuxt.js 빌드 디렉토리
-          '^.svelte-kit/',   -- SvelteKit 빌드 디렉토리
-          '^.vercel/',       -- Vercel 배포 캐시 디렉토리
-          '^.netlify/',      -- Netlify 배포 캐시 디렉토리
-          '^pnpm-lock.yaml', -- pnpm-lock.yaml 파일
-          '^package-lock.json', -- package-lock.json 파일
-          '^yarn.lock',      -- yarn.lock 파일
-        },
-        hidden = true,  -- 숨김 파일 검색 활성화
       },
       pickers = {
         find_files = {
@@ -441,26 +487,10 @@ return {
               ['<CR>'] = select_one_or_multi,
             }
           },
-          find_command = {
-            'rg',
-            '--files',        -- 파일 목록만 출력
-            '--hidden',       -- 숨김 파일 포함
-            '--no-ignore',    -- .gitignore 및 .ignore 규칙 무시
-            '--glob', '!**/.git/*',       -- .git 디렉토리 제외
-            '--glob', '!**/node_modules/*', -- node_modules 디렉토리 제외
-            '--glob', '!**/.idea/*',      -- .idea 디렉토리 제외
-            '--glob', '!**/.vscode/*',    -- .vscode 디렉토리 제외
-            '--glob', '!**/.pnpm-store/*', -- pnpm 저장소 디렉토리 제외
-            '--glob', '!**/.cache/*',     -- 캐시 디렉토리 제외
-            '--glob', '!**/.yarn/*',      -- Yarn 캐시 디렉토리 제외
-            '--glob', '!**/.turbo/*',    -- Turborepo 캐시 디렉토리 제외
-            '--glob', '!**/.next/*',     -- Next.js 빌드 디렉토리 제외
-            '--glob', '!**/.nuxt/*',     -- Nuxt.js 빌드 디렉토리 제외
-            '--glob', '!**/.svelte-kit/*', -- SvelteKit 빌드 디렉토리 제외
-            '--glob', '!**/.vercel/*',   -- Vercel 배포 캐시 디렉토리 제외
-            '--glob', '!**/.netlify/*',  -- Netlify 배포 캐시 디렉토리 제외
-            '--glob', '!**/*.min.*',    -- 압축 파일 제외
-          },
+          find_command = vim.list_extend(
+            { 'rg', '--files', '--hidden', '--no-ignore' },
+            exclude_globs()
+          ),
         },
         live_grep = {
           mappings = {
@@ -468,33 +498,6 @@ return {
               ['<CR>'] = select_one_or_multi,
             }
           },
-          additional_args = function()
-            return {
-              '--hidden',       -- 숨김 파일 포함
-              '--no-ignore',    -- .gitignore 및 .ignore 규칙 무시
-              '--max-filesize', '1M',  -- 1MB 이상 파일 제외
-              '--glob', '!**/.git/*',       -- .git 디렉토리 제외
-              '--glob', '!**/node_modules/*', -- node_modules 디렉토리 제외
-              '--glob', '!**/.idea/*',      -- .idea 디렉토리 제외
-              '--glob', '!**/.vscode/*',    -- .vscode 디렉토리 제외
-              '--glob', '!**/.pnpm-store/*', -- pnpm 저장소 디렉토리 제외
-              '--glob', '!**/.cache/*',     -- 캐시 디렉토리 제외
-              '--glob', '!**/.yarn/*',      -- Yarn 캐시 디렉토리 제외
-              '--glob', '!**/.turbo/*',    -- Turborepo 캐시 디렉토리 제외
-              '--glob', '!**/.next/*',     -- Next.js 빌드 디렉토리 제외
-              '--glob', '!**/.nuxt/*',     -- Nuxt.js 빌드 디렉토리 제외
-              '--glob', '!**/.svelte-kit/*', -- SvelteKit 빌드 디렉토리 제외
-              '--glob', '!**/.vercel/*',   -- Vercel 배포 캐시 디렉토리 제외
-              '--glob', '!**/.netlify/*',  -- Netlify 배포 캐시 디렉토리 제외
-              '--glob', '!**/dist/*',      -- dist 디렉토리 제외
-              '--glob', '!**/build/*',     -- build 디렉토리 제외
-              '--glob', '!**/out/*',       -- out 디렉토리 제외
-              '--glob', '!**/pnpm-lock.yaml', -- pnpm-lock.yaml 파일 제외
-              '--glob', '!**/package-lock.json', -- package-lock.json 파일 제외
-              '--glob', '!**/yarn.lock',   -- yarn.lock 파일 제외
-              '--glob', '!**/*.min.*',    -- 압축 파일 제외
-            }
-          end,
         },
         git_status = {
           mappings = {
@@ -598,12 +601,23 @@ return {
         },
       },
       extensions = {
+        fzf = {
+          fuzzy = true,
+          override_generic_sorter = true,
+          override_file_sorter = true,
+          case_mode = 'smart_case',
+        },
         ['ui-select'] = {
           require('telescope.themes').get_dropdown {}
         }
       },
     })
     require('telescope').load_extension('ui-select')
+    require('telescope').load_extension('fzf')
+    local config = require('telescope.config').values
+    local file_sorter, generic_sorter = config.file_sorter, config.generic_sorter
+    config.file_sorter = function(...) return literal_space_sorter(file_sorter(...)) end
+    config.generic_sorter = function(...) return literal_space_sorter(generic_sorter(...)) end
     vim.cmd([[
       highlight! link TelescopeSelection TabLine
       highlight! link TelescopeResultsGitDeleted GitSignsDelete
