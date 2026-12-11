@@ -221,6 +221,8 @@ hl.on("hyprland.start", function()
   hl.exec_cmd(scripts .. "sni-watcher.py")
   -- 덮개 처리를 lid.sh가 맡도록 logind의 덮개 절전 억제 (Hyprland 종료 시 해제되어 logind가 다시 처리)
   hl.exec_cmd(scripts .. "lid.sh inhibit")
+  -- donote (창 없이 트레이로 켜고 알림을 받음)
+  hl.exec_cmd("~/.local/bin/donote --hidden")
 end)
 
 -- 시작 + reload마다 실행
@@ -353,6 +355,8 @@ hl.bind("ALT + S", hl.dsp.exec_cmd("env -u DISPLAY slack --ozone-platform=waylan
 hl.bind("ALT + E", function()
   toggle_hidden_app("^org%.mozilla%.thunderbird$", "thunderbird", "thunderbird")
 end)
+-- donote (이미 켜져 있으면 그 창을 앞으로)
+hl.bind("ALT + D", hl.dsp.exec_cmd("~/.local/bin/donote"))
 -- dbgate (IME 플래그는 ~/.config/dbgate-flags.conf에서 적용됨)
 hl.bind("ALT + B", hl.dsp.exec_cmd("env -u DISPLAY dbgate"))
 -- spotify 토글
